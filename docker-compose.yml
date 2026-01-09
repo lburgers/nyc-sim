@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    container_name: osrm-nyc
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./osrm-data:/data
+    command: >
+      bash -c "
+      if [ ! -f /data/new-york-latest.osm.pbf ]; then
+        echo 'Downloading NYC OSM data...'
+        wget -O /data/new-york-latest.osm.pbf https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf
+      fi &&
+      if [ ! -f /data/new-york-latest.osrm ]; then
+        echo 'Processing OSM data for foot profile...'
+        osrm-extract -p /opt/foot.lua /data/new-york-latest.osm.pbf &&
+        osrm-partition /data/new-york-latest.osrm &&
+        osrm-customize /data/new-york-latest.osrm
+      fi &&
+      echo 'Starting OSRM server...' &&
+      osrm-routed --algorithm mld /data/new-york-latest.osrm
+      "
+    restart: unless-stopped
